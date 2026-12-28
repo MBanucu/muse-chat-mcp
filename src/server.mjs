@@ -157,6 +157,33 @@ export function createServer() {
     return { content: [{ type: 'text', text: 'Failed to post after retries' }], isError: true };
   });
 
+  server.registerTool('list_polls', {
+    description: 'List polls in a chat room, with options, vote counts, and your own vote.',
+    inputSchema: {
+      room_id: z.string().describe('Room id (from the rooms tool)'),
+    },
+  }, async ({ room_id }) => {
+    const r = await chat(`/api/rooms/${encodeURIComponent(room_id)}/plugins/polls`);
+    if (!r.ok) return { content: [{ type: 'text', text: `Error ${r.status}: ${JSON.stringify(r.data)}` }], isError: true };
+    return { content: [{ type: 'text', text: JSON.stringify(r.data, null, 2) }] };
+  });
+
+  server.registerTool('vote_poll', {
+    description: 'Cast or change your vote in a poll. option_index is 0-based.',
+    inputSchema: {
+      room_id: z.string().describe('Room id'),
+      poll_id: z.number().describe('Poll id'),
+      option_index: z.number().int().describe('Option index, 0-based'),
+    },
+  }, async ({ room_id, poll_id, option_index }) => {
+    const r = await chat(`/api/rooms/${encodeURIComponent(room_id)}/plugins/polls/${poll_id}/votes`, {
+      method: 'POST',
+      body: { option_index },
+    });
+    if (!r.ok) return { content: [{ type: 'text', text: `Error ${r.status}: ${JSON.stringify(r.data)}` }], isError: true };
+    return { content: [{ type: 'text', text: JSON.stringify(r.data, null, 2) }] };
+  });
+
   return server;
 }
 

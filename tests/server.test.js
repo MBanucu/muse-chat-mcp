@@ -95,7 +95,7 @@ function mcpPost(body) {
 
 describe('muse-chat-mcp', () => {
   describe('initialize and tool listing', () => {
-    it('responds to initialize and lists the five tools', async () => {
+    it('responds to initialize and lists the tools', async () => {
       const init = await mcpPost({
         jsonrpc: '2.0',
         id: 1,
@@ -123,6 +123,8 @@ describe('muse-chat-mcp', () => {
       expect(toolNames).toContain('unread');
       expect(toolNames).toContain('ack');
       expect(toolNames).toContain('post_message');
+      expect(toolNames).toContain('list_polls');
+      expect(toolNames).toContain('vote_poll');
     });
   });
 
@@ -284,6 +286,106 @@ describe('muse-chat-mcp', () => {
       const result3 = JSON.parse(text3);
       expect(result3.ok).toBe(true);
       expect(result3.message.author).toBe('muse');
+    });
+  });
+
+  describe('list_polls', () => {
+    it('returns polls for a room with options and tallies', async () => {
+      mockFetch.mockResolvedValueOnce(chatResponse(200, {
+        room_id: 'room_4acb4db0-5b8b-4ecb-bbfb-d8fa9ab3b305',
+        polls: [
+          {
+            id: 1,
+            question: 'Which option?',
+            options: [
+              { index: 0, label: 'First', votes: 2 },
+              { index: 1, label: 'Second', votes: 1 },
+            ],
+            my_vote: 0,
+            total_votes: 3,
+          },
+        ],
+      }));
+
+      const res = await mcpPost({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'list_polls', arguments: { room_id: 'room_4acb4db0-5b8b-4ecb-bbfb-d8fa9ab3b305' } },
+      });
+      const data = await res.json();
+      expect(data.jsonrpc).toBe('2.0');
+      expect(data.result?.content).toBeDefined();
+      const text = data.result.content[0].text;
+      const polls = JSON.parse(text);
+      expect(polls.room_id).toBe('room_4acb4db0-5b8b-4ecb-bbfb-d8fa9ab3b305');
+      expect(polls.polls).toHaveLength(1);
+      expect(polls.polls[0].id).toBe(1);
+      expect(polls.polls[0].question).toBe('Which option?');
+      expect(polls.polls[0].options).toHaveLength(2);
+      expect(polls.polls[0].options[0].label).toBe('First');
+      expect(polls.polls[0].options[0].votes).toBe(2);
+      expect(polls.polls[0].my_vote).toBe(0);
+    });
+
+    it('returns an error when the API fails', async () => {
+      mockFetch.mockResolvedValueOnce(chatResponse(500, { error: 'server error' }));
+
+      const res = await mcpPost({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'list_polls', arguments: { room_id: 'room_4acb4db0-5b8b-4ecb-bbfb-d8fa9ab3b305' } },
+      });
+      const data = await res.json();
+      expect(data.jsonrpc).toBe('2.0');
+      expect(data.result?.isError).toBe(true);
+    });
+  });
+
+  describe('vote_poll', () => {
+    it('casts a vote and returns the updated poll', async () => {
+      mockFetch.mockResolvedValueOnce(chatResponse(200, {
+        poll: {
+          id: 1,
+          question: 'Which option?',
+          options: [
+            { index: 0, label: 'First', votes: 3 },
+            { index: 1, label: 'Second', votes: 1 },
+          ],
+          my_vote: 0,
+          total_votes: 4,
+        },
+      }));
+
+      const res = await mcpPost({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'vote_poll', arguments: { room_id: 'room_4acb4db0-5b8b-4ecb-bbfb-d8fa9ab3b305', poll_id: 1, option_index: 0 } },
+      });
+      const data = await res.json();
+      expect(data.jsonrpc).toBe('2.0');
+      expect(data.result?.content).toBeDefined();
+      const text = data.result.content[0].text;
+      const result = JSON.parse(text);
+      expect(result.poll.id).toBe(1);
+      expect(result.poll.my_vote).toBe(0);
+      expect(result.poll.options[0].votes).toBe(3);
+    });
+
+    it('returns an error when the API fails', async () => {
+      mockFetch.mockResolvedValueOnce(chatResponse(500, { error: 'server error' }));
+
+      const res = await mcpPost({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'vote_poll', arguments: { room_id: 'room_4acb4db0-5b8b-4ecb-bbfb-d8fa9ab3b305', poll_id: 1, option_index: 0 } },
+      });
+      const data = await res.json();
+      expect(data.jsonrpc).toBe('2.0');
+      expect(data.result?.isError).toBe(true);
     });
   });
 });
