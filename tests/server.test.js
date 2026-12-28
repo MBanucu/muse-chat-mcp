@@ -40,10 +40,13 @@ beforeEach(async () => {
   port = server.address().port;
 });
 
-afterEach(() => {
+afterEach(async () => {
   global.fetch = originalFetch;
   process.env.MCP_SHARED_SECRET_FILE = undefined;
   try { unlinkSync(secretFile); unlinkSync(tokenFile); } catch (e) {}
+  if (server) {
+    await new Promise((resolve) => server.close(resolve));
+  }
 });
 
 
