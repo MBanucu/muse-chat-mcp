@@ -3,3 +3,7 @@ node_modules/
 .env
 .env.local
 config/
+service/supervise/
+service/log/supervise/
+service/down
+service/log/down
