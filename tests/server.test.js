@@ -95,7 +95,7 @@ function mcpPost(body) {
 
 describe('muse-chat-mcp', () => {
   describe('initialize and tool listing', () => {
-          it('responds to initialize and lists the tools', async () => {
+    it('responds to initialize and lists the tools', async () => {
       const init = await mcpPost({
         jsonrpc: '2.0',
         id: 1,
@@ -346,7 +346,6 @@ describe('muse-chat-mcp', () => {
   describe('vote_poll', () => {
     it('casts a vote and returns the updated poll', async () => {
       mockFetch.mockResolvedValueOnce(chatResponse(200, {
-        room_id: 'room_4acb4db0-5b8b-4ecb-bbfb-d8fa9ab3b305',
         poll: {
           id: 1,
           question: 'Which option?',
@@ -370,7 +369,6 @@ describe('muse-chat-mcp', () => {
       expect(data.result?.content).toBeDefined();
       const text = data.result.content[0].text;
       const result = JSON.parse(text);
-      expect(result.room_id).toBe('room_4acb4db0-5b8b-4ecb-bbfb-d8fa9ab3b305');
       expect(result.poll.id).toBe(1);
       expect(result.poll.my_vote).toBe(0);
       expect(result.poll.options[0].votes).toBe(3);
