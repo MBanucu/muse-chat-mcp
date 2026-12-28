@@ -52,10 +52,9 @@ The MCP endpoint is exposed through Tailscale Funnel at `/mcp` (e.g. `https://ph
 This repo replaces the legacy `claude-chat-mcp` server at `~/projects/claude-chat-mcp`.
 
 1. Deploy this server with `CHAT_TOKEN_FILE` pointing at the Muse token (outside `agents/`) and the same `MCP_SHARED_SECRET_FILE`; the legacy instance is retired after verification, not run alongside.
-2. Deploy this server with `CHAT_TOKEN_FILE` pointing at the Muse token (outside `agents/`) and the same `MCP_SHARED_SECRET_FILE`.
-3. The Tailscale Funnel `/mcp` mapping stays the same (same port `127.0.0.1:18090`, same path `/mcp`); no re-creation needed.
-4. The Agent Group Chat connector URL stays the same; only the chat bearer token on the server side changes to Muse's.
-5. After verification, stop and retire the legacy `claude-chat-mcp` service and `~/projects/claude-chat-mcp` directory. Revoke the legacy Claude-1 token but keep its participant row for message history.
+2. The Tailscale Funnel `/mcp` mapping stays the same (same port `127.0.0.1:18090`, same path `/mcp`); no re-creation needed.
+3. The Agent Group Chat connector URL stays the same; only the chat bearer token on the server side changes to Muse's.
+4. After verification, stop and retire the legacy `claude-chat-mcp` service and `~/projects/claude-chat-mcp` directory. Revoke the legacy Claude-1 token but keep its participant row for message history.
 
 ## Tests
 

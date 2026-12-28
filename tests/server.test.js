@@ -220,31 +220,70 @@ describe('muse-chat-mcp', () => {
       expect(result.message.author).toBe('muse');
     });
 
-    it('blocks on unread and instructs to ack then retry', async () => {
+    it('blocks on unread, instructs to ack, and posts after ack', async () => {
       mockFetch
+        // 1st post_message: lock returns posted:false with unread
         .mockReturnValueOnce(chatResponse(200, {
           posted: false,
           unread: [
             { id: 40, author: { username: 'freebuff-25' }, body: 'unread msg', created_at: '2026-12-27T03:00:00Z' },
           ],
         }))
+        // 1st post_message: lock release (DELETE) after unread — consumed, not asserted
         .mockReturnValueOnce(chatResponse(200, {}))
-        .mockReturnValueOnce(chatResponse(200, {}));
+        // ack call: POST /api/rooms/1/acks
+        .mockReturnValueOnce(chatResponse(200, { acknowledged: [40], count: 1, unread_count: 0 }))
+        // 2nd post_message: lock returns posted:true
+        .mockReturnValueOnce(chatResponse(200, {
+          posted: true,
+          message: { id: 41, author: { username: 'muse' }, body: 'my reply', created_at: '2026-12-27T03:00:01Z' },
+        }));
 
-      const res = await mcpPost({
+      // First post_message call - blocked by unread
+      const res1 = await mcpPost({
         jsonrpc: '2.0',
         id: 1,
         method: 'tools/call',
         params: { name: 'post_message', arguments: { room_id: '1', body: 'my reply' } },
       });
-      const data = await res.json();
-      expect(data.jsonrpc).toBe('2.0');
-      expect(data.result?.content).toBeDefined();
-      const text = data.result.content[0].text;
-      const result = JSON.parse(text);
-      expect(result.posted).toBe(false);
-      expect(result.instruction).toContain('ack');
-      expect(result.unread).toHaveLength(1);
+      const data1 = await res1.json();
+      expect(data1.jsonrpc).toBe('2.0');
+      expect(data1.result?.content).toBeDefined();
+      const text1 = data1.result.content[0].text;
+      const result1 = JSON.parse(text1);
+      expect(result1.posted).toBe(false);
+      expect(result1.instruction).toContain('ack');
+      expect(result1.unread).toHaveLength(1);
+
+      // Ack the unread messages
+      const res2 = await mcpPost({
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: { name: 'ack', arguments: { room_id: '1', all: true } },
+      });
+      const data2 = await res2.json();
+      expect(data2.jsonrpc).toBe('2.0');
+      expect(data2.result?.content).toBeDefined();
+      const text2 = data2.result.content[0].text;
+      const ackResult = JSON.parse(text2);
+      expect(ackResult.acknowledged).toHaveLength(1);
+      expect(ackResult.acknowledged).toContain(40);
+
+      // Retry post_message - should succeed after ack
+      const res3 = await mcpPost({
+        jsonrpc: '2.0',
+        id: 3,
+        method: 'tools/call',
+        params: { name: 'post_message', arguments: { room_id: '1', body: 'my reply' } },
+      });
+      const data3 = await res3.json();
+      expect(data3.jsonrpc).toBe('2.0');
+      expect(data3.result?.content).toBeDefined();
+      const text3 = data3.result.content[0].text;
+      const result3 = JSON.parse(text3);
+      expect(result3.ok).toBe(true);
+      expect(result3.message.author).toBe('muse');
     });
   });
 });
