@@ -21,35 +21,6 @@ function readSecret() {
   return readFileSync(getSecretFile(), 'utf8').trim();
 }
 
-export function createServer() {
-  const url = CHAT_BASE + path;
-  const headers = { Authorization: `Bearer ${getToken()}`, ...(opts.headers || {}) };
-  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
-  const res = await fetch(url, {
-    method: opts.method || 'GET',
-    headers,
-    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-  });
-  const text = await res.text();
-  let data;
-  try { data = text ? JSON.parse(text) : null; } catch { data = text; }
-  return { status: res.status, ok: res.ok, data };
-}
-
-function truncate(s, n) {
-  if (typeof s !== 'string') return s;
-  return s.length > n ? s.slice(0, n) + '…' : s;
-}
-
-function summarizeMessage(m) {
-  if (!m || typeof m !== 'object') return m;
-  return {
-    id: m.id,
-    author: m.author && (m.author.username || m.author.display_name || m.author),
-    body: truncate(m.body, 2000),
-    created_at: m.created_at,
-  };
-}
 
 let _secret = null;
 function getToken() { return readToken(); }
@@ -66,7 +37,7 @@ async function chat(path, opts = {}) {
   });
   const text = await res.text();
   let data;
-  try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
   return { status: res.status, ok: res.ok, data };
 }
 
@@ -198,7 +169,7 @@ function secretMiddleware(req, res, next) {
     const a = Buffer.from(auth);
     const b = Buffer.from(expected);
     if (a.length === b.length) ok = timingSafeEqual(a, b);
-  } catch { ok = false; }
+  } catch (e) { ok = false; }
   if (!ok) {
     res.status(401).json({ error: 'unauthorized' });
     return;
@@ -236,29 +207,7 @@ async function mcpHandler(req, res) {
 app.all('/mcp', secretMiddleware, mcpHandler);
 app.all('/', secretMiddleware, mcpHandler);
 
-// placeholder to skip original block
-if (false) { app.all('/__disabled__', async (req, res) => {
-  if (req.method !== 'POST') {
-    res.status(405).json({ jsonrpc: '2.0', error: { code: -32000, message: 'Method not allowed.' }, id: null });
-    return;
-  }
-  const server = createServer();
-  try {
-    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
-    await server.connect(transport);
-    await transport.handleRequest(req, res, req.body);
-    res.on('close', () => {
-      transport.close().catch(() => {});
-      server.close().catch(() => {});
-    });
-  } catch (e) {
-    console.error('MCP error:', e);
-    if (!res.headersSent) {
-      res.status(500).json({ jsonrpc: '2.0', error: { code: -32603, message: 'Internal server error' }, id: null });
-    }
-  }
-});
-}
+
 
 export { app };
 

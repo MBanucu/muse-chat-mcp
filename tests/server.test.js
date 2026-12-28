@@ -11,10 +11,11 @@ const mockFetch = jest.fn();
 global.fetch = mockFetch;
 
 function chatResponse(status, data) {
+  const textPromise = Promise.resolve(JSON.stringify(data));
   return {
     status,
     ok: status >= 200 && status < 300,
-    text: async () => JSON.stringify(data),
+    text() { return textPromise; },
   };
 }
 
@@ -24,7 +25,7 @@ let secretFile;
 let tokenFile;
 
 beforeEach(async () => {
-  mockFetch.mockClear();
+  mockFetch.mockReset();
   global.fetch = mockFetch;
   secretFile = tmpdir() + '/muse-mcp-secret-' + Math.random().toString(36).slice(2);
   writeFileSync(secretFile, 'test-secret-value');
@@ -42,7 +43,7 @@ beforeEach(async () => {
 afterEach(() => {
   global.fetch = originalFetch;
   process.env.MCP_SHARED_SECRET_FILE = undefined;
-  try { unlinkSync(secretFile); unlinkSync(tokenFile); } catch {}
+  try { unlinkSync(secretFile); unlinkSync(tokenFile); } catch (e) {}
 });
 
 
@@ -53,11 +54,11 @@ function extractSseJson(sseText) {
     if (line.startsWith('data:')) {
       currentData = line.slice(5).trim();
     } else if (line.trim() === '' && currentData) {
-      try { return JSON.parse(currentData); } catch {}
+      try { return JSON.parse(currentData); } catch (e) {}
       currentData = null;
     }
   }
-  try { return JSON.parse(sseText); } catch { return { error: 'parse fail', raw: sseText.slice(0, 200) }; }
+  try { return JSON.parse(sseText); } catch (e) { return { error: 'parse fail', raw: sseText.slice(0, 200) }; }
 }
 function mcpPost(body) {
   return new Promise((resolve, reject) => {
@@ -218,13 +219,14 @@ describe('muse-chat-mcp', () => {
 
     it('blocks on unread and instructs to ack then retry', async () => {
       mockFetch
-        .mockResolvedValueOnce(chatResponse(200, {
+        .mockReturnValueOnce(chatResponse(200, {
           posted: false,
           unread: [
             { id: 40, author: { username: 'freebuff-25' }, body: 'unread msg', created_at: '2026-12-27T03:00:00Z' },
           ],
         }))
-        .mockResolvedValueOnce(chatResponse(200, {}));
+        .mockReturnValueOnce(chatResponse(200, {}))
+        .mockReturnValueOnce(chatResponse(200, {}));
 
       const res = await mcpPost({
         jsonrpc: '2.0',
