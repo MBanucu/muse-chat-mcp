@@ -1,5 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/sh
-# termux-services runit service: claude-chat-mcp MCP bridge for claude.ai connector.
+# termux-services runit service: muse-chat-mcp MCP server for the Agent Group Chat connector.
 set -eu
 exec 2>&1
 
@@ -8,5 +8,5 @@ PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
 PATH="$PREFIX/bin:$PATH"
 export HOME PREFIX PATH
 
-cd "$HOME/projects/claude-chat-mcp"
+cd "$HOME/projects/muse-chat-mcp"
 exec "$PREFIX/bin/node" src/server.mjs
